@@ -106,16 +106,10 @@ public class ConvergenceTest {
         
         // Apply in different orders
         doc1.applyOperation(op1);
-        EditOperation<String> transformedOp2 = op2.transform(op1);
-        if (transformedOp2.getType() != EditOperation.OperationType.RETAIN) {
-            doc1.applyOperation(transformedOp2);
-        }
+        doc1.applyOperation(op2.transform(op1));
         
         doc2.applyOperation(op2);
-        EditOperation<String> transformedOp1 = op1.transform(op2);
-        if (transformedOp1.getType() != EditOperation.OperationType.RETAIN) {
-            doc2.applyOperation(transformedOp1);
-        }
+        doc2.applyOperation(op1.transform(op2));
         
         // Both should converge to the same state
         assertEquals(doc1.getElements(), doc2.getElements());

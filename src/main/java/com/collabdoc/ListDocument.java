@@ -45,10 +45,8 @@ public class ListDocument<T> implements Document<T> {
                     version++;
                     break;
                 case DELETE:
-                    if (operation.getLength() > 0) {
-                        applyDelete(operation);
-                        version++;
-                    }
+                    applyDelete(operation);
+                    version++;
                     break;
                 case RETAIN:
                     // No-op for retain operations, don't increment version
@@ -75,14 +73,18 @@ public class ListDocument<T> implements Document<T> {
         int position = operation.getPosition();
         int length = operation.getLength();
         
+        if (length <= 0) {
+            return; // No-op for zero or negative length deletes
+        }
+        
         if (position < 0 || position >= elements.size()) {
             throw new IndexOutOfBoundsException("Delete position " + position + 
                     " is out of bounds for document size " + elements.size());
         }
         
         if (position + length > elements.size()) {
-            throw new IndexOutOfBoundsException("Delete range [" + position + ", " + 
-                    (position + length) + ") exceeds document size " + elements.size());
+            // Truncate length if it exceeds document size
+            length = elements.size() - position;
         }
         
         // Remove elements from position to position + length
@@ -101,10 +103,7 @@ public class ListDocument<T> implements Document<T> {
         }
     }
 
-    /**
-     * Get the current size of the document.
-     * @return the number of elements
-     */
+    @Override
     public int size() {
         lock.readLock().lock();
         try {

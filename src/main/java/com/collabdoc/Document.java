@@ -24,4 +24,10 @@ public interface Document<T> {
      * @return the document version
      */
     int getVersion();
+
+    /**
+     * Get the current size of the document.
+     * @return the number of elements
+     */
+    int size();
 }
