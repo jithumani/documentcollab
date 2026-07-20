@@ -106,7 +106,7 @@ public class CollaborationServer {
             this.in = new BufferedReader(new InputStreamReader(socket.getInputStream()));
             this.clientId = UUID.randomUUID().toString().substring(0, 8);
             
-            // Send initial document state
+            // Send current document state (not initial hardcoded state)
             sendMessage("INITIAL " + serializeDocument());
         }
 

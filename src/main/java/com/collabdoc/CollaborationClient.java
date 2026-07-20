@@ -4,6 +4,7 @@ import java.io.*;
 import java.net.*;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.Arrays;
 
 /**
  * Client for real-time collaborative document editing.
@@ -17,6 +18,7 @@ public class CollaborationClient {
     private final BufferedReader in;
     private final Scanner scanner;
     private volatile boolean running;
+    private final Object displayLock = new Object();
 
     public CollaborationClient(String host, int port, String userId) throws IOException {
         this.userId = userId;
@@ -55,11 +57,17 @@ public class CollaborationClient {
                     List<EditOperation<String>> operations = deserializeOperations(operationsData);
                     
                     for (EditOperation<String> op : operations) {
-                        document.applyOperation(op);
+                        // Skip operations from this user (already applied locally)
+                        if (!op.getUserId().equals(userId)) {
+                            document.applyOperation(op);
+                        }
                     }
                     
-                    System.out.println("\nDocument updated: " + document.getElements());
-                    System.out.print("> ");
+                    synchronized (displayLock) {
+                        System.out.println("\nDocument updated: " + document.getElements());
+                        System.out.print("> ");
+                        System.out.flush();
+                    }
                 }
             }
         } catch (IOException e) {
@@ -72,7 +80,10 @@ public class CollaborationClient {
     private void initializeDocument(String documentData) {
         List<String> elements = new ArrayList<>(Arrays.asList(documentData.split(",")));
         document.setElements(elements);
-        System.out.println("Initial document received: " + document.getElements());
+        synchronized (displayLock) {
+            System.out.println("Initial document received: " + document.getElements());
+            System.out.flush();
+        }
     }
 
     private List<EditOperation<String>> deserializeOperations(String serialized) {
@@ -110,7 +121,11 @@ public class CollaborationClient {
         System.out.println();
 
         while (running) {
-            System.out.print("> ");
+            synchronized (displayLock) {
+                System.out.print("> ");
+                System.out.flush();
+            }
+            
             String input = scanner.nextLine().trim();
             
             if (input.isEmpty()) continue;
@@ -148,19 +163,27 @@ public class CollaborationClient {
             return;
         }
 
-        int position = Integer.parseInt(parts[1]);
-        String text = parts[2];
+        try {
+            int position = Integer.parseInt(parts[1]);
+            // Join remaining parts as text (handles multi-word text)
+            String text = String.join(" ", Arrays.copyOfRange(parts, 2, parts.length));
 
-        EditOperation<String> operation = new ListEditOperation<>(
-            EditOperation.OperationType.INSERT, position, text, userId);
+            EditOperation<String> operation = new ListEditOperation<>(
+                EditOperation.OperationType.INSERT, position, text, userId);
 
-        // Apply locally
-        document.applyOperation(operation);
-        
-        // Send to server
-        sendOperation(operation);
-        
-        System.out.println("Inserted '" + text + "' at position " + position);
+            // Apply locally
+            document.applyOperation(operation);
+            
+            // Send to server
+            sendOperation(operation);
+            
+            synchronized (displayLock) {
+                System.out.println("Inserted '" + text + "' at position " + position);
+                System.out.flush();
+            }
+        } catch (NumberFormatException e) {
+            System.out.println("Error: position must be a number");
+        }
     }
 
     private void handleDelete(String[] parts) {
@@ -169,19 +192,26 @@ public class CollaborationClient {
             return;
         }
 
-        int position = Integer.parseInt(parts[1]);
-        int length = Integer.parseInt(parts[2]);
+        try {
+            int position = Integer.parseInt(parts[1]);
+            int length = Integer.parseInt(parts[2]);
 
-        EditOperation<String> operation = new ListEditOperation<>(
-            EditOperation.OperationType.DELETE, position, length, userId);
+            EditOperation<String> operation = new ListEditOperation<>(
+                EditOperation.OperationType.DELETE, position, length, userId);
 
-        // Apply locally
-        document.applyOperation(operation);
-        
-        // Send to server
-        sendOperation(operation);
-        
-        System.out.println("Deleted " + length + " chars at position " + position);
+            // Apply locally
+            document.applyOperation(operation);
+            
+            // Send to server
+            sendOperation(operation);
+            
+            synchronized (displayLock) {
+                System.out.println("Deleted " + length + " chars at position " + position);
+                System.out.flush();
+            }
+        } catch (NumberFormatException e) {
+            System.out.println("Error: position and length must be numbers");
+        }
     }
 
     private void sendOperation(EditOperation<String> operation) {
@@ -198,8 +228,11 @@ public class CollaborationClient {
     }
 
     private void showDocument() {
-        System.out.println("Current document: " + document.getElements());
-        System.out.println("Document version: " + document.getVersion());
+        synchronized (displayLock) {
+            System.out.println("Current document: " + document.getElements());
+            System.out.println("Document version: " + document.getVersion());
+            System.out.flush();
+        }
     }
 
     public void close() {
