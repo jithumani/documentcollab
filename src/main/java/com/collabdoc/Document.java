@@ -5,7 +5,7 @@ import java.util.List;
 /**
  * Interface for a collaborative document model.
  * A document is represented as a list of elements that can be edited concurrently.
- */
+ **/
 public interface Document<T> {
     /**
      * Get the current state of the document as a list of elements.
