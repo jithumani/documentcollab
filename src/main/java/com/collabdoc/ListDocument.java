@@ -139,4 +139,18 @@ public class ListDocument<T> implements Document<T> {
             lock.readLock().unlock();
         }
     }
+
+    /**
+     * Set the elements of this document (used for initialization).
+     * @param newElements the new elements
+     */
+    public void setElements(List<T> newElements) {
+        lock.writeLock().lock();
+        try {
+            elements.clear();
+            elements.addAll(newElements);
+        } finally {
+            lock.writeLock().unlock();
+        }
+    }
 }
