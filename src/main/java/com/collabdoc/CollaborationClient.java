@@ -4,7 +4,6 @@ import java.io.*;
 import java.net.*;
 import java.util.*;
 import java.util.concurrent.*;
-import java.util.Arrays;
 
 /**
  * Client for real-time collaborative document editing.
@@ -56,17 +55,22 @@ public class CollaborationClient {
                     String operationsData = message.substring("OPERATIONS ".length());
                     List<EditOperation<String>> operations = deserializeOperations(operationsData);
                     
+                    boolean operationsApplied = false;
                     for (EditOperation<String> op : operations) {
                         // Skip operations from this user (already applied locally)
                         if (!op.getUserId().equals(userId)) {
                             document.applyOperation(op);
+                            operationsApplied = true;
                         }
                     }
                     
-                    synchronized (displayLock) {
-                        System.out.println("\nDocument updated: " + document.getElements());
-                        System.out.print("> ");
-                        System.out.flush();
+                    // Only show update message if operations were actually applied
+                    if (operationsApplied) {
+                        synchronized (displayLock) {
+                            System.out.println("\nDocument updated: " + document.getElements());
+                            System.out.print("> ");
+                            System.out.flush();
+                        }
                     }
                 }
             }
@@ -78,8 +82,18 @@ public class CollaborationClient {
     }
 
     private void initializeDocument(String documentData) {
-        List<String> elements = new ArrayList<>(Arrays.asList(documentData.split(",")));
+        List<String> elements = new ArrayList<>();
+        if (!documentData.isEmpty()) {
+            String[] elementArray = documentData.split(",");
+            for (String element : elementArray) {
+                if (!element.isEmpty()) {
+                    elements.add(element);
+                }
+            }
+        }
         document.setElements(elements);
+        // Reset version to match server
+        // In a real system, we'd send version info too
         synchronized (displayLock) {
             System.out.println("Initial document received: " + document.getElements());
             System.out.flush();
